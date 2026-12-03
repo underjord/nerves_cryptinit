@@ -75,10 +75,15 @@ jobs:
       - run: make check
 
       # Static and against musl, as nerves_sign builds it for the target.
+      # Debian's musl-gcc leaves out the kernel uapi headers that a musl
+      # toolchain's sysroot has, so only those get added from the system.
       - name: Build static with musl, warnings as errors
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends musl-tools
+          headers="$RUNNER_TEMP/kernel-headers"
+          mkdir -p "$headers"
+          ln -s /usr/include/linux /usr/include/asm-generic "/usr/include/$(gcc -dumpmachine)/asm" "$headers/"
           make -C src clean
-          make -C src CC=musl-gcc CFLAGS="-Wall -Wextra -Werror -Os" LDFLAGS=-static
+          make -C src CC=musl-gcc CFLAGS="-Wall -Wextra -Werror -Os -I$headers" LDFLAGS=-static
           file src/init | grep "statically linked"
