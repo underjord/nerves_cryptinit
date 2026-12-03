@@ -103,6 +103,22 @@ The init binary is plain static-musl C; no Buildroot tree, no toolchain
 download, no out-of-tree build setup. Cross-compile by setting `CC` to your
 toolchain's gcc.
 
+## Hex package
+
+The sources are published on Hex for build tools such as
+[nerves_sign](https://github.com/underjord/nerves_sign), which builds the init
+for the target. Add it without an OTP application:
+
+```elixir
+{:nerves_cryptinit, "~> 0.0.1", runtime: false, app: false}
+```
+
+The sources are then in `deps/nerves_cryptinit/src`. The version comes from
+`src/Makefile`.
+
+`mix check` runs the linters CI runs on the Mix side. Pushing a tag such as
+`v0.0.1`, matching the version, publishes to Hex.
+
 ## License
 
 Apache-2.0, copyright Frank Hunleth. The vendored kernel uapi header

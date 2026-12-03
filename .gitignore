@@ -8,3 +8,11 @@ tests/work/
 tests/fixture/init_fixture.so
 examples/pi5-otp/unlock
 .DS_Store
+
+# Mix
+/_build/
+/deps/
+/doc/
+erl_crash.dump
+*.ez
+nerves_cryptinit-*.tar

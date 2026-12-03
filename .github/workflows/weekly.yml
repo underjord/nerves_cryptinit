@@ -1,0 +1,17 @@
+name: Weekly
+
+# Runs CI weekly to catch breakage that doesn't come from a commit here, such
+# as a new compiler on the runner, or changes in Hex or GitHub Actions. There's
+# no Elixir code, so it doesn't try upcoming Elixir and Erlang/OTP versions.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+

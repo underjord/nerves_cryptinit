@@ -1,0 +1,84 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  # Lets the weekly and release workflows run CI.
+  workflow_call:
+jobs:
+  # The Mix side: the package and the `mix check` linters. There's no Elixir
+  # code to test; the `c` job tests the init.
+  mix:
+    runs-on: ubuntu-24.04
+    env:
+      MIX_ENV: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Add a row without `lint` to also test the oldest Elixir/OTP you support.
+          - pair:
+              elixir: "1.20"
+              otp: "29"
+            lint: lint
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: ${{ matrix.pair.otp }}
+          elixir-version: ${{ matrix.pair.elixir }}
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            deps
+            _build
+          # cache per OTP
+          key: mix-otp-${{ matrix.pair.otp }}-build-${{ hashFiles('**/mix.lock') }}
+
+      - run: mix deps.get --check-locked
+
+      - run: mix hex.audit
+        if: ${{ matrix.lint }}
+
+      - run: mix format --check-formatted
+        if: ${{ matrix.lint }}
+
+      - run: mix deps.unlock --check-unused
+        if: ${{ matrix.lint }}
+
+      - run: mix deps.compile
+
+      - run: mix compile --no-optional-deps --warnings-as-errors
+        if: ${{ matrix.lint }}
+
+      - run: mix credo --strict
+        if: ${{ matrix.lint }}
+
+      - run: mix spellweaver.check
+        if: ${{ matrix.lint }}
+
+      # Fails when the package config leaves out a file, or Hex would refuse it.
+      - run: mix hex.build
+
+  # Unit tests and the LD_PRELOAD integration tests. The QEMU tests need Docker
+  # and a 30 minute kernel build the first time, so they stay manual:
+  # `make qemu-check`.
+  c:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - run: make check
+
+      # Static and against musl, as nerves_sign builds it for the target.
+      - name: Build static with musl, warnings as errors
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          make -C src clean
+          make -C src CC=musl-gcc CFLAGS="-Wall -Wextra -Werror -Os" LDFLAGS=-static
+          file src/init | grep "statically linked"
